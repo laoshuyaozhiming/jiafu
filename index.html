@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>贾府多重身份关系图谱 · 分层三维</title>
+<style>
+  :root{
+    --bg:#080b12;
+    --panel:rgba(16,21,32,.86);
+    --line:rgba(255,255,255,.10);
+    --txt:#dfe6f2;
+    --dim:#8b98ad;
+    --L0:#ff5c6c;
+    --L1:#ffab3d;
+    --L2:#3fa9ff;
+    --L3:#a97bff;
+    --L4:#2fd39a;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);overflow:hidden;
+    font-family:"Noto Sans SC","Source Han Sans SC","Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+    color:var(--txt);-webkit-font-smoothing:antialiased}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab}
+  #c.dragging{cursor:grabbing}
+
+  .bg-glow{position:fixed;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse 70% 55% at 50% 42%, rgba(60,110,220,.14), transparent 70%);}
+
+  /* ---------- 左侧面板 ---------- */
+  #panel{
+    position:fixed;top:16px;left:16px;width:288px;max-height:calc(100% - 32px);
+    overflow-y:auto;background:var(--panel);backdrop-filter:blur(14px);
+    border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;
+    box-shadow:0 18px 48px rgba(0,0,0,.55);z-index:10;
+    transition:transform .28s cubic-bezier(.4,0,.2,1), opacity .28s;
+  }
+  #panel.hidden{transform:translateX(-310px);opacity:0;pointer-events:none}
+  #panel::-webkit-scrollbar{width:6px}
+  #panel::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:3px}
+
+  h1{font-size:15px;margin:0 0 2px;letter-spacing:.4px;font-weight:600}
+  .sub{font-size:11px;color:var(--dim);margin-bottom:14px;line-height:1.5}
+
+  .sec{font-size:10px;letter-spacing:1.6px;color:var(--dim);text-transform:uppercase;
+    margin:16px 0 8px;font-weight:600}
+  .sec:first-of-type{margin-top:0}
+
+  /* 层控制 */
+  .layer{display:flex;align-items:center;gap:9px;padding:7px 8px;margin:0 -8px;
+    border-radius:9px;cursor:pointer;user-select:none;transition:background .15s}
+  .layer:hover{background:rgba(255,255,255,.05)}
+  .layer.off{opacity:.42}
+  .dot{width:10px;height:10px;border-radius:50%;flex:none;
+    box-shadow:0 0 12px currentColor;background:currentColor;transition:transform .15s}
+  .layer.off .dot{transform:scale(.62);box-shadow:none}
+  .lname{font-size:12.5px;flex:1;letter-spacing:.3px}
+  .lname small{display:block;font-size:10px;color:var(--dim);letter-spacing:0;margin-top:1px}
+  .cnt{font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums;
+    background:rgba(255,255,255,.06);padding:2px 6px;border-radius:5px;min-width:22px;text-align:center}
+  .eye{width:16px;height:16px;flex:none;opacity:.55;transition:opacity .15s}
+  .layer:hover .eye{opacity:1}
+
+  /* 通用控件 */
+  .row{display:flex;align-items:center;gap:8px;font-size:12px;color:#c3cddd;
+    padding:5px 0;cursor:pointer;user-select:none}
+  .row input{appearance:none;width:14px;height:14px;border-radius:4px;flex:none;
+    border:1px solid rgba(255,255,255,.28);background:transparent;cursor:pointer;position:relative;transition:.15s}
+  .row input:checked{background:#3fa9ff;border-color:#3fa9ff}
+  .row input:checked::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;
+    border:solid #080b12;border-width:0 2px 2px 0;transform:rotate(45deg)}
+  .slider-row{display:flex;align-items:center;gap:8px;font-size:11.5px;color:#c3cddd;padding:6px 0 2px}
+  input[type=range]{-webkit-appearance:none;flex:1;height:3px;border-radius:2px;
+    background:rgba(255,255,255,.16);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;
+    border-radius:50%;background:#dfe6f2;cursor:pointer;box-shadow:0 0 8px rgba(120,180,255,.6)}
+  .val{font-variant-numeric:tabular-nums;color:var(--dim);width:30px;text-align:right}
+
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+  button{font:inherit;font-size:11.5px;color:#c8d2e2;background:rgba(255,255,255,.06);
+    border:1px solid var(--line);border-radius:8px;padding:7px 6px;cursor:pointer;
+    transition:.15s;letter-spacing:.3px}
+  button:hover{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.22)}
+  button.on{background:rgba(63,169,255,.20);border-color:rgba(63,169,255,.55);color:#a9d8ff}
+
+  .toggle-mobile{position:fixed;top:16px;left:16px;z-index:11;width:38px;height:38px;
+    border-radius:10px;background:var(--panel);border:1px solid var(--line);
+    display:none;align-items:center;justify-content:center;cursor:pointer;font-size:16px}
+  #panel.hidden ~ .toggle-mobile{display:flex}
+
+  /* ---------- 右上角信息卡 ---------- */
+  #info{
+    position:fixed;top:50%;right:16px;width:250px;background:var(--panel);
+    backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;
+    padding:14px 16px;box-shadow:0 18px 48px rgba(0,0,0,.55);z-index:10;
+    opacity:0;transform:translateY(calc(-50% - 8px));transition:.22s;pointer-events:none;
+  }
+  #info.show{opacity:1;transform:translateY(-50%)}
+  #info h2{font-size:14px;margin:0 0 2px;font-weight:600}
+  #info .meta{font-size:10.5px;color:var(--dim);margin-bottom:10px}
+  #info .rel{font-size:11.5px;line-height:1.5;padding:4px 0 4px 10px;position:relative;
+    border-left:2px solid;margin-bottom:3px}
+  #info .rel b{font-weight:500;color:#e8eef8}
+  #info .rel span{color:var(--dim);font-size:10.5px}
+  #info .empty{font-size:11px;color:var(--dim);padding:6px 0}
+
+  /* ---------- 底部提示 ---------- */
+  #hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);
+    font-size:11px;color:#6b788e;letter-spacing:.5px;white-space:nowrap;
+    background:rgba(10,14,22,.7);padding:7px 16px;border-radius:20px;
+    border:1px solid rgba(255,255,255,.06);backdrop-filter:blur(8px);z-index:10}
+  #hint b{color:#9fb0c8;font-weight:500}
+
+  /* ---------- 图例 ---------- */
+  #legend{position:fixed;bottom:14px;right:16px;font-size:10.5px;color:var(--dim);
+    text-align:right;line-height:1.7;z-index:9}
+  #legend .k{display:inline-block;width:22px;height:0;border-top:2px solid;
+    vertical-align:middle;margin-right:6px}
+
+  @media (max-width:820px){
+    #panel{transform:translateX(-310px);opacity:0;pointer-events:none}
+    #panel.open{transform:none;opacity:1;pointer-events:auto}
+    .toggle-mobile{display:flex}
+    #panel.hidden ~ .toggle-mobile{display:flex}
+    #info{display:none}
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="bg-glow"></div>
+
+<div id="panel">
+  <h1>贾府 · 多重身份关系图谱</h1>
+  <div class="sub">《红楼梦》30 人 · 五层身份 · 拖动旋转，滚轮缩放</div>
+
+  <div class="sec">身份层</div>
+  <div id="layerList"></div>
+
+  <div class="sec">显示</div>
+  <div class="slider-row">
+    <span>隐藏层透明度</span>
+    <input type="range" id="hiddenAlpha" min="0" max="45" value="9">
+    <span class="val" id="hiddenAlphaVal">9%</span>
+  </div>
+  <label class="row"><input type="checkbox" id="cbPlane" checked>层平面</label>
+  <label class="row"><input type="checkbox" id="cbLabel" checked>姓名</label>
+  <label class="row" style="padding-left:20px"><input type="checkbox" id="cbAllLabels">全部姓名（30 人，较密）</label>
+  <label class="row"><input type="checkbox" id="cbSpine" checked>身份脊柱（同一人跨层）</label>
+  <label class="row"><input type="checkbox" id="cbRev" checked>标记方向反转</label>
+  <label class="row"><input type="checkbox" id="cbIndep">层内独立布局（看位置位移）</label>
+
+  <div class="sec">视角</div>
+  <div class="btns">
+    <button id="vDefault">默认斜视</button>
+    <button id="vTop">俯视</button>
+    <button id="vFront">正视</button>
+    <button id="vSide">侧视</button>
+  </div>
+  <div class="btns" style="grid-template-columns:1fr">
+    <button id="vReset">重置视角与全部图层</button>
+  </div>
+</div>
+
+<div class="toggle-mobile" id="toggleMobile">☰</div>
+
+<div id="info"></div>
+
+<div id="hint"><b>拖动</b> 旋转 · <b>滚轮</b> 缩放 · <b>悬停</b> 看某人的全部身份 · <b>点击层名</b> 明暗切换 · <b>双击</b> 只看此层</div>
+
+<div id="legend">
+  <div><span class="k" style="border-color:var(--L0)"></span>L0 血缘</div>
+  <div><span class="k" style="border-color:var(--L1)"></span>L1 婚姻</div>
+  <div><span class="k" style="border-color:var(--L2)"></span>L2 制度</div>
+  <div><span class="k" style="border-color:var(--L3)"></span>L3 党援</div>
+  <div><span class="k" style="border-color:var(--L4)"></span>L4 互动</div>
+  <div style="margin-top:6px">虚线 = 敌对 · 箭头 = 有向</div>
+</div>
+
+<script>
+"use strict";
+
+/* =========================================================
+   1. 数据
+   ========================================================= */
+
+const LAYERS = [
+  {key:"L0", name:"血缘",     sub:"父子 · 母女 · 兄妹 · 族亲", color:"#ff5c6c"},
+  {key:"L1", name:"婚姻姻亲", sub:"夫妻 · 婆媳 · 翁婿",        color:"#ffab3d"},
+  {key:"L2", name:"制度授予", sub:"君臣 · 主仆 · 师生",        color:"#3fa9ff"},
+  {key:"L3", name:"党援庇护", sub:"门生 · 心腹 · 依附",        color:"#a97bff"},
+  {key:"L4", name:"实践互动", sub:"知己 · 敌对 · 争权",        color:"#2fd39a"},
+];
+
+const NODES = [
+  {id:"jiaMu",       name:"贾母",   gen:0, sex:"F", note:"史太君，荣国府最高长辈"},
+  {id:"jiaShe",      name:"贾赦",   gen:1, sex:"M", note:"荣国府长子，袭一等将军"},
+  {id:"jiaZheng",    name:"贾政",   gen:1, sex:"M", note:"工部员外郎，宝玉之父"},
+  {id:"wangFuren",   name:"王夫人", gen:1, sex:"F", note:"贾政之妻，王家女"},
+  {id:"xingFuren",   name:"邢夫人", gen:1, sex:"F", note:"贾赦继室"},
+  {id:"wangZiteng",  name:"王子腾", gen:1, sex:"M", note:"王夫人之兄，京营节度使"},
+  {id:"xueYima",     name:"薛姨妈", gen:1, sex:"F", note:"王夫人之妹，宝钗之母"},
+  {id:"yuanChun",    name:"贾元春", gen:2, sex:"F", note:"贤德妃 ★ 全图唯一跨层方向反转者"},
+  {id:"yingChun",    name:"贾迎春", gen:2, sex:"F", note:"贾赦之女，庶出"},
+  {id:"tanChun",     name:"贾探春", gen:2, sex:"F", note:"贾政之女，庶出，曾代理家事"},
+  {id:"xiChun",      name:"贾惜春", gen:2, sex:"F", note:"宁国府贾敬之女"},
+  {id:"baoYu",       name:"贾宝玉", gen:2, sex:"M", note:"贾政之子，全书中心"},
+  {id:"jiaLian",     name:"贾琏",   gen:2, sex:"M", note:"贾赦之子，凤姐之夫"},
+  {id:"jiaZhen",     name:"贾珍",   gen:2, sex:"M", note:"宁国府族长"},
+  {id:"jiaHuan",     name:"贾环",   gen:2, sex:"M", note:"贾政庶子，赵姨娘所出"},
+  {id:"liWan",       name:"李纨",   gen:2, sex:"F", note:"贾珠遗孀，守节"},
+  {id:"wangXifeng",  name:"王熙凤", gen:2, sex:"F", note:"琏二奶奶，实际理家人"},
+  {id:"youShi",      name:"尤氏",   gen:2, sex:"F", note:"贾珍之妻，宁国府当家"},
+  {id:"qinKeqing",   name:"秦可卿", gen:3, sex:"F", note:"贾蓉之妻"},
+  {id:"jiaRong",     name:"贾蓉",   gen:3, sex:"M", note:"贾珍之子，捐龙禁尉"},
+  {id:"xueBaochai",  name:"薛宝钗", gen:2, sex:"F", note:"薛家女，后嫁宝玉"},
+  {id:"linDaiyu",    name:"林黛玉", gen:2, sex:"F", note:"贾敏之女，贾母外孙女"},
+  {id:"shiXiangyun", name:"史湘云", gen:2, sex:"F", note:"史家侄孙女，贾母族亲"},
+  {id:"jiaYucun",    name:"贾雨村", gen:2, sex:"M", note:"黛玉塾师，靠贾王两家起复"},
+  {id:"xiRen",       name:"袭人",   gen:4, sex:"F", note:"宝玉大丫鬟，王夫人耳目"},
+  {id:"qingWen",     name:"晴雯",   gen:4, sex:"F", note:"宝玉丫鬟，被逐而死"},
+  {id:"pingEr",      name:"平儿",   gen:4, sex:"F", note:"凤姐陪房丫鬟，实为贾琏之妾"},
+  {id:"yuanYang",    name:"鸳鸯",   gen:4, sex:"F", note:"贾母贴身丫鬟，抗婚自誓"},
+  {id:"laiDa",       name:"赖大",   gen:2, sex:"M", note:"荣国府大管家，世代奴籍"},
+  {id:"laiShangrong",name:"赖尚荣", gen:3, sex:"M", note:"赖大之子，赎身捐官"},
+];
+
+/* 边： [s, t, 关系, 方向(1=s→t, -1=t→s, 0=对称), 负向?] */
+const EDGES = {};
+
+EDGES.L0 = [
+  ["jiaMu","jiaShe","母子",1],           ["jiaMu","jiaZheng","母子",1],
+  ["jiaMu","yuanChun","祖孙",1],          ["jiaMu","linDaiyu","外祖母–外孙女",1],
+  ["jiaMu","shiXiangyun","族亲·侄孙女",1],["jiaMu","jiaZhen","族亲·叔祖母",1],
+  ["jiaMu","xiChun","族亲·叔祖母",1],
+  ["jiaShe","jiaLian","父子",1],          ["jiaShe","yingChun","父女",1],
+  ["jiaZheng","yuanChun","父女",1],       ["jiaZheng","baoYu","父子",1],
+  ["jiaZheng","tanChun","父女·庶出",1],   ["jiaZheng","jiaHuan","父子·庶出",1],
+  ["jiaZheng","linDaiyu","舅甥",1],
+  ["wangFuren","yuanChun","母女",1],      ["wangFuren","baoYu","母子",1],
+  ["wangFuren","xueYima","姐妹",0],       ["wangFuren","wangZiteng","兄妹",0],
+  ["wangFuren","wangXifeng","姑侄",1],
+  ["xueYima","wangZiteng","兄妹",0],      ["xueYima","xueBaochai","母女",1],
+  ["wangZiteng","wangXifeng","叔侄",1],
+  ["yuanChun","baoYu","姐弟",0],
+  ["baoYu","tanChun","兄妹·异母",0],      ["baoYu","jiaHuan","兄弟·异母",0],
+  ["tanChun","jiaHuan","姐弟·同母",0],
+  ["jiaLian","yingChun","兄妹·异母",0],
+  ["jiaZhen","xiChun","兄妹",0],          ["jiaZhen","jiaRong","父子",1],
+  ["laiDa","laiShangrong","父子",1],
+];
+
+EDGES.L1 = [
+  ["jiaZheng","wangFuren","夫妻",0],      ["jiaShe","xingFuren","夫妻",0],
+  ["jiaLian","wangXifeng","夫妻",0],      ["jiaZhen","youShi","夫妻",0],
+  ["jiaRong","qinKeqing","夫妻",0],       ["baoYu","xueBaochai","夫妻·婚后",0],
+  ["jiaZheng","liWan","公媳",1],          ["jiaShe","wangXifeng","公媳",1],
+  ["xingFuren","jiaLian","继母–继子",1],  ["xingFuren","wangXifeng","婆媳",1],
+  ["youShi","qinKeqing","婆媳",1],        ["youShi","jiaRong","继母–继子",1],
+  ["wangFuren","liWan","婆媳",1],         ["jiaMu","wangFuren","婆媳",1],
+  ["jiaMu","xingFuren","婆媳",1],         ["jiaMu","liWan","祖婆媳",1],
+  ["jiaMu","wangXifeng","祖孙媳",1],
+  ["xueYima","baoYu","姨甥",1],           ["wangFuren","xueBaochai","姨甥",1],
+];
+
+EDGES.L2 = [
+  ["yuanChun","jiaZheng","君臣",1],       // ★ 与 L0「父女」方向相反
+  ["yuanChun","jiaMu","君臣·祖孙",1],     // ★
+  ["yuanChun","baoYu","君臣·姐弟",1],     // ★
+  ["yuanChun","wangFuren","君臣·母女",1], // ★
+  ["jiaMu","wangXifeng","委托理家",1],
+  ["wangFuren","jiaHuan","嫡母名分",1],
+  ["jiaMu","laiDa","主仆",1],             ["jiaZheng","laiDa","主仆",1],
+  ["jiaShe","laiDa","主仆",1],
+  ["jiaMu","yuanYang","主仆",1],          ["jiaShe","yuanYang","主仆·欲纳妾",1],
+  ["baoYu","xiRen","主仆",1],             ["baoYu","qingWen","主仆",1],
+  ["jiaLian","pingEr","主仆·妾",1],       ["wangXifeng","pingEr","主仆",1],
+  ["jiaYucun","linDaiyu","师生",1],
+  ["laiDa","laiShangrong","奴籍·世代",1],
+];
+
+EDGES.L3 = [
+  ["jiaYucun","jiaZheng","门生·依附",1],  ["jiaYucun","wangZiteng","依附·荐举",1],
+  ["jiaYucun","jiaShe","勾结·夺扇",1,true],
+  ["xueYima","jiaZheng","寄居·依附",1],   ["laiShangrong","jiaZheng","捐官·依附",1],
+  ["xiRen","wangFuren","心腹·耳目",1],
+  ["pingEr","wangXifeng","心腹",1],       ["yuanYang","jiaMu","心腹",1],
+  ["jiaRong","wangXifeng","私党·暧昧",1],
+  ["tanChun","wangFuren","依附嫡母",1],
+];
+
+EDGES.L4 = [
+  ["baoYu","linDaiyu","知己·爱慕",0],     ["baoYu","xueBaochai","金玉良缘",0],
+  ["baoYu","xiRen","亲密",0],             ["baoYu","qingWen","亲密",0],
+  ["linDaiyu","xueBaochai","竞争·和解",0,true],
+  ["linDaiyu","shiXiangyun","口角",0,true],
+  ["baoYu","shiXiangyun","亲厚",0],
+  ["tanChun","wangXifeng","改革冲突",0,true],
+  ["wangXifeng","qinKeqing","闺蜜",0],
+  ["wangXifeng","jiaLian","争权",0,true],
+  ["jiaShe","jiaZheng","不和·争产",0,true],
+  ["xingFuren","wangFuren","妯娌不和",0,true],
+  ["jiaHuan","baoYu","敌意·陷害",0,true],
+  ["jiaHuan","wangXifeng","敌意",0,true],
+  ["qingWen","xiRen","争宠",0,true],
+  ["yuanYang","jiaShe","抗婚",0,true],
+  ["jiaMu","baoYu","溺爱",0],
+  ["jiaZheng","baoYu","严父·笞挞",0,true],
+  ["laiDa","jiaZheng","忠仆",0],
+  ["tanChun","liWan","共事",0],
+  ["wangXifeng","youShi","嫌隙",0,true],
+];
+
+/* ---- 整理 ---- */
+const nodeById = new Map(NODES.map(n => [n.id, n]));
+const L = LAYERS.map((l, i) => ({
+  ...l, idx: i,
+  edges: [],
+  nodeSet: new Set(),
+  alpha: 1, target: 1,
+  pairs: new Map(),        // "a|b" -> 该层内所有边
+}));
+
+for (let i = 0; i < LAYERS.length; i++) {
+  const arr = EDGES[LAYERS[i].key] || [];
+  for (const e of arr) {
+    const [s, t, type, dir, neg] = e;
+    const edge = { s, t, type, dir: dir ?? 0, neg: !!neg, layer: i };
+    L[i].edges.push(edge);
+    L[i].nodeSet.add(s); L[i].nodeSet.add(t);
+    const k = s < t ? s + "|" + t : t + "|" + s;
+    if (!L[i].pairs.has(k)) L[i].pairs.set(k, []);
+    L[i].pairs.get(k).push(edge);
+  }
+}
+
+/* 每个节点出现在哪些层 */
+const nodeLayers = new Map();
+for (const n of NODES) nodeLayers.set(n.id, []);
+L.forEach(l => { l.nodeSet.forEach(id => nodeLayers.get(id).push(l.idx)); });
+
+/* =========================================================
+   2. 布局（确定性力导向）
+   ========================================================= */
+const LAYER_GAP = 200;
+const zOf = i => (LAYERS.length - 1 - i) * LAYER_GAP - LAYER_GAP * (LAYERS.length - 1) / 2;
+
+/* 把布局归一化到统一尺度，保证取景稳定 */
+function normalize(map, target) {
+  let maxR = 0;
+  map.forEach(p => { maxR = Math.max(maxR, Math.abs(p.x), Math.abs(p.y)); });
+  if (maxR < 1e-6) return map;
+  const s = target / maxR;
+  map.forEach(p => { p.x *= s; p.y *= s; });
+  return map;
+}
+
+function seedPositions(ids) {
+  const out = new Map();
+  const genRing = { 0: 0, 1: 96, 2: 178, 3: 240, 4: 252 };
+  const byGen = {};
+  ids.forEach(id => {
+    const g = nodeById.get(id).gen ?? 2;
+    (byGen[g] = byGen[g] || []).push(id);
+  });
+  for (const g in byGen) {
+    const arr = byGen[g];
+    const r = genRing[g] ?? 200;
+    arr.forEach((id, i) => {
+      const a = (i / arr.length) * Math.PI * 2 + g * 0.7;
+      out.set(id, { x: Math.cos(a) * r, y: Math.sin(a) * r });
+    });
+  }
+  return out;
+}
+
+function forceLayout(ids, edges, iters) {
+  const n = ids.length;
+  const idx = new Map(ids.map((id, i) => [id, i]));
+  const seed = seedPositions(ids);
+  const pos = ids.map(id => ({ ...seed.get(id) }));
+  const k = 175;
+  let temp = 46;
+
+  for (let it = 0; it < iters; it++) {
+    const dx = new Float64Array(n), dy = new Float64Array(n);
+
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        let ax = pos[i].x - pos[j].x, ay = pos[i].y - pos[j].y;
+        let d2 = ax * ax + ay * ay;
+        if (d2 < 1e-4) { ax = (Math.random() - .5) * .1; ay = (Math.random() - .5) * .1; d2 = ax * ax + ay * ay; }
+        const d = Math.sqrt(d2);
+        const f = (k * k / d) * 0.95;
+        const ux = ax / d, uy = ay / d;
+        dx[i] += ux * f; dy[i] += uy * f;
+        dx[j] -= ux * f; dy[j] -= uy * f;
+      }
+    }
+
+    for (const e of edges) {
+      const a = idx.get(e.s), b = idx.get(e.t);
+      if (a === undefined || b === undefined) continue;
+      const ax = pos[a].x - pos[b].x, ay = pos[a].y - pos[b].y;
+      const d = Math.sqrt(ax * ax + ay * ay) || .01;
+      const f = (d * d / k) * 1.15;
+      const ux = ax / d, uy = ay / d;
+      dx[a] -= ux * f; dy[a] -= uy * f;
+      dx[b] += ux * f; dy[b] += uy * f;
+    }
+
+    for (let i = 0; i < n; i++) {
+      dx[i] -= pos[i].x * 0.018;
+      dy[i] -= pos[i].y * 0.018;
+      const d = Math.hypot(dx[i], dy[i]) || 1;
+      const lim = Math.min(d, temp);
+      pos[i].x += dx[i] / d * lim;
+      pos[i].y += dy[i] / d * lim;
+    }
+    temp *= 0.986;
+  }
+
+  let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
+  pos.forEach(p => {
+    minx = Math.min(minx, p.x); maxx = Math.max(maxx, p.x);
+    miny = Math.min(miny, p.y); maxy = Math.max(maxy, p.y);
+  });
+  const cx = (minx + maxx) / 2, cy = (miny + maxy) / 2;
+
+  const out = new Map();
+  ids.forEach((id, i) => out.set(id, { x: pos[i].x - cx, y: pos[i].y - cy }));
+  return out;
+}
+
+/* 全局布局（所有层共用） */
+const allIds = NODES.map(n => n.id);
+const allEdges = L.flatMap(l => l.edges);
+const globalPos = normalize(forceLayout(allIds, allEdges, 620), 150);
+
+/* 每层独立布局 */
+const layerPos = L.map(l => {
+  const ids = [...l.nodeSet];
+  if (ids.length < 2) return new Map(ids.map(i => [i, { x: 0, y: 0 }]));
+  return normalize(forceLayout(ids, l.edges, 480), 150);
+});
+
+let useIndep = false;
+function posOf(id, li) {
+  if (!useIndep) return globalPos.get(id);
+  return layerPos[li].get(id) || globalPos.get(id);
+}
+
+/* =========================================================
+   3. 视角 & 投影
+   ========================================================= */
+const view = {
+  yaw: -0.44, pitch: 0.95, dist: 2800, zoom: 1.0,
+  target: { x: 0, y: 0, z: 0 },
+  autoYaw: 0,
+};
+const viewTarget = { yaw: view.yaw, pitch: view.pitch };
+let animatingView = false;
+
+function project(p, W, H) {
+  let x = p.x - view.target.x;
+  let y = p.y - view.target.y;
+  let z = p.z - view.target.z;
+
+  const cy = Math.cos(view.yaw), sy = Math.sin(view.yaw);
+  const x1 = x * cy + z * sy;
+  const z1 = -x * sy + z * cy;
+
+  const cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
+  const y1 = y * cp - z1 * sp;
+  const z2 = y * sp + z1 * cp;
+
+  const zc = z2 + view.dist;
+  if (zc < 40) return null;
+
+  const f = (Math.min(W, H) * 2.63 / zc) * view.zoom;
+  // 左侧有面板，画面中心右移，避免内容被压到面板下面
+  const offX = W > 1000 ? 132 : 0;
+  return {
+    x: W / 2 + offX + x1 * f,
+    y: H / 2 - y1 * f,
+    z: z2,
+    f,
+    alpha: clamp(1.15 - (z2 + 300) / 900, 0.25, 1),
+  };
+}
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+/* =========================================================
+   4. 状态
+   ========================================================= */
+const state = {
+  showPlane: true, showLabel: true, showSpine: true, showRev: true, allLabels: false,
+  hiddenAlpha: 0.09,
+  hovered: null, pinned: null,
+  dragging: false,
+};
+const layerUI = [];
+
+/* =========================================================
+   5. 渲染
+   ========================================================= */
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+let W = 0, H = 0, DPR = 1;
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = canvas.clientWidth; H = canvas.clientHeight;
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener("resize", resize);
+
+let projCache = new Map();   // "layer:node" -> {x,y,z,alpha,f}
+
+function render() {
+  ctx.clearRect(0, 0, W, H);
+
+  // 背景微渐变
+  const g = ctx.createRadialGradient(W / 2, H * .46, 0, W / 2, H * .46, Math.max(W, H) * .75);
+  g.addColorStop(0, "rgba(28,40,64,.85)");
+  g.addColorStop(1, "rgba(6,9,15,1)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  projCache.clear();
+  const hit = [];
+
+  // ---------- 层平面（先画，永远在底） ----------
+  if (state.showPlane) {
+    const planes = [];
+    L.forEach((l, li) => {
+      if (l.alpha < 0.03) return;
+      const c = project({ x: 0, y: 0, z: zOf(li) }, W, H);
+      planes.push({ l, li, z: c ? c.z : 0 });
+    });
+    planes.sort((a, b) => b.z - a.z);
+    planes.forEach(p => drawPlane(p.l, p.li));
+  }
+
+  // ---------- 收集绘制项 ----------
+  const items = [];
+
+  // 边
+  L.forEach((l, li) => {
+    const a = l.alpha;
+    if (a < 0.02) return;
+    for (const e of l.edges) {
+      const ps = posOf(e.s, li), pt = posOf(e.t, li);
+      if (!ps || !pt) continue;
+      const A = project({ x: ps.x, y: ps.y, z: zOf(li) }, W, H);
+      const B = project({ x: pt.x, y: pt.y, z: zOf(li) }, W, H);
+      if (!A || !B) continue;
+      items.push({
+        z: (A.z + B.z) / 2,
+        type: "edge", layer: l, edge: e, A, B, a,
+      });
+    }
+  });
+
+  // 节点
+  L.forEach((l, li) => {
+    if (l.alpha < 0.02) return;
+    l.nodeSet.forEach(id => {
+      const p = posOf(id, li);
+      if (!p) return;
+      const P = project({ x: p.x, y: p.y, z: zOf(li) }, W, H);
+      if (!P) return;
+      projCache.set(li + ":" + id, P);
+      const deg = l.edges.filter(e => e.s === id || e.t === id).length;
+      items.push({ z: P.z, type: "node", layer: l, id, P, deg, a: l.alpha, li });
+    });
+  });
+
+  // 身份脊柱
+  if (state.showSpine) {
+    for (const n of NODES) {
+      const ls = nodeLayers.get(n.id).slice().sort((a, b) => a - b);
+      if (ls.length < 2) continue;
+      const pts = ls.map(li => {
+        const p = posOf(n.id, li);
+        const P = p ? project({ x: p.x, y: p.y, z: zOf(li) }, W, H) : null;
+        return P ? { P, li } : null;
+      }).filter(Boolean);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const A = pts[i].P, B = pts[i + 1].P;
+        const op = Math.min(L[pts[i].li].alpha, L[pts[i + 1].li].alpha);
+        items.push({ z: (A.z + B.z) / 2, type: "spine", A, B, op, id: n.id });
+      }
+    }
+  }
+
+  // 方向反转标记
+  if (state.showRev) {
+    for (const rv of reversals) {
+      const pa = projCache.get(rv.lo + ":" + rv.a);
+      const pb = projCache.get(rv.hi + ":" + rv.a);
+      if (!pa || !pb) continue;
+      items.push({ z: Math.min(pa.z, pb.z) - 1, type: "rev", A: pa, B: pb, a: Math.min(L[rv.lo].alpha, L[rv.hi].alpha) });
+    }
+  }
+
+  items.sort((p, q) => q.z - p.z);
+
+  // ---------- 绘制 ----------
+  for (const it of items) {
+    if (it.type === "edge") drawEdge(it);
+    else if (it.type === "spine") drawSpine(it);
+    else if (it.type === "rev") drawRev(it);
+    else drawNode(it, hit);
+  }
+
+  // 姓名（在节点之上）
+  pointerHit = hit;
+  if (state.showLabel) drawLabels();
+}
+
+/* --- 层平面 --- */
+function drawPlane(l, li) {
+  const pos = useIndep ? layerPos[li] : globalPos;
+  const ids = [...l.nodeSet];
+  if (!ids.length) return;
+  let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
+  ids.forEach(id => {
+    const p = pos.get(id);
+    if (!p) return;
+    minx = Math.min(minx, p.x); maxx = Math.max(maxx, p.x);
+    miny = Math.min(miny, p.y); maxy = Math.max(maxy, p.y);
+  });
+  const pad = 24;
+  minx -= pad; maxx += pad; miny -= pad; maxy += pad;
+
+  const z = zOf(li);
+  const corners = [
+    { x: minx, y: miny, z }, { x: maxx, y: miny, z },
+    { x: maxx, y: maxy, z }, { x: minx, y: maxy, z },
+  ].map(p => project(p, W, H));
+  if (corners.some(c => !c)) return;
+
+  const a = l.alpha;
+  ctx.beginPath();
+  ctx.moveTo(corners[0].x, corners[0].y);
+  for (let i = 1; i < 4; i++) ctx.lineTo(corners[i].x, corners[i].y);
+  ctx.closePath();
+  ctx.fillStyle = hexA(l.color, 0.034 * a);
+  ctx.fill();
+  ctx.strokeStyle = hexA(l.color, 0.30 * a);
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // 层标签固定在平面左缘中点，旋转时不会乱跑
+  const tagP = project({ x: minx, y: 0, z }, W, H);
+  if (tagP) {
+    ctx.save();
+    ctx.font = "600 12px 'Noto Sans SC','Microsoft YaHei',sans-serif";
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    ctx.fillStyle = `rgba(6,9,15,${0.75 * a})`;
+    const tw = ctx.measureText(`${l.key} ${l.name}`).width;
+    roundRect(tagP.x - tw - 12, tagP.y - 9, tw + 10, 18, 5);
+    ctx.fill();
+    ctx.fillStyle = hexA(l.color, 0.95 * a);
+    ctx.fillText(`${l.key} ${l.name}`, tagP.x - 6, tagP.y + .5);
+    ctx.restore();
+  }
+}
+
+/* --- 边 --- */
+function drawEdge(it) {
+  const { layer: l, edge: e, A, B, a } = it;
+  const hl = isHot(e.s) || isHot(e.t);
+  const alpha = a * (hl ? 1 : it.A.alpha * 0.85 + 0.15);
+  const col = l.color;
+
+  ctx.beginPath();
+  ctx.moveTo(A.x, A.y);
+  ctx.lineTo(B.x, B.y);
+
+  const lw = (hl ? 2.6 : e.neg ? 1.1 : 1.5);
+  ctx.lineWidth = lw;
+  ctx.strokeStyle = hexA(e.neg ? shade(col) : col, (hl ? 0.98 : 0.52) * alpha);
+
+  if (e.neg) ctx.setLineDash([5, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 箭头
+  if (e.dir !== 0) {
+    const fx = e.dir === 1 ? A : B, tx = e.dir === 1 ? B : A;
+    const ang = Math.atan2(tx.y - fx.y, tx.x - fx.x);
+    const mx = fx.x + (tx.x - fx.x) * 0.62;
+    const my = fx.y + (tx.y - fx.y) * 0.62;
+    const s = hl ? 8 : 6;
+    ctx.beginPath();
+    ctx.moveTo(mx, my);
+    ctx.lineTo(mx - Math.cos(ang - 0.42) * s, my - Math.sin(ang - 0.42) * s);
+    ctx.lineTo(mx - Math.cos(ang + 0.42) * s, my - Math.sin(ang + 0.42) * s);
+    ctx.closePath();
+    ctx.fillStyle = hexA(col, (hl ? 0.98 : 0.62) * alpha);
+    ctx.fill();
+  }
+
+  // 高亮时标注关系类型
+  if (hl && l.alpha > 0.55) {
+    const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
+    ctx.save();
+    ctx.font = "10.5px 'Noto Sans SC','Microsoft YaHei',sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const tw = ctx.measureText(e.type).width;
+    ctx.fillStyle = "rgba(6,9,15,.82)";
+    roundRect(mx - tw / 2 - 5, my - 8, tw + 10, 15, 4);
+    ctx.fill();
+    ctx.fillStyle = hexA(col, 0.98);
+    ctx.fillText(e.type, mx, my + .5);
+    ctx.restore();
+  }
+}
+
+/* --- 脊柱 --- */
+function drawSpine(it) {
+  const { A, B, op, id } = it;
+  const hot = isHot(id);
+  ctx.beginPath();
+  ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y);
+  ctx.lineWidth = hot ? 1.4 : 1;
+  ctx.strokeStyle = hot ? "rgba(210,232,255,.62)" : "rgba(150,175,215,.20)";
+  ctx.setLineDash([2, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+/* --- 方向反转 --- */
+function drawRev(it) {
+  const { A, B, a } = it;
+  if (a < 0.25) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y);
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = `rgba(255,214,102,${0.55 * a})`;
+  ctx.setLineDash([3, 5]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
+  ctx.beginPath();
+  ctx.arc(mx, my, 8, 0, Math.PI * 2);
+  ctx.fillStyle = `rgba(10,14,22,${0.9 * a})`;
+  ctx.fill();
+  ctx.strokeStyle = `rgba(255,214,102,${0.95 * a})`;
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.font = "600 10px sans-serif";
+  ctx.fillStyle = `rgba(255,214,102,${a})`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText("⇅", mx, my + .5);
+  ctx.restore();
+}
+
+/* --- 节点 --- */
+function drawNode(it, hit) {
+  const { P, layer: l, id, deg, a } = it;
+  const hot = isHot(id);
+  const r = (4.4 + Math.min(deg, 9) * 0.62) * clamp(P.f * 1.35, .55, 1.35);
+
+  const alpha = a * P.alpha * (hot ? 1 : 0.92);
+  if (alpha < 0.03) return;
+
+  // 光晕
+  const grad = ctx.createRadialGradient(P.x, P.y, 0, P.x, P.y, r * 3.4);
+  grad.addColorStop(0, hexA(l.color, 0.42 * alpha));
+  grad.addColorStop(1, hexA(l.color, 0));
+  ctx.beginPath();
+  ctx.arc(P.x, P.y, r * 3.4, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // 本体
+  ctx.beginPath();
+  ctx.arc(P.x, P.y, r, 0, Math.PI * 2);
+  ctx.fillStyle = hexA(l.color, (hot ? 1 : 0.92) * alpha);
+  ctx.fill();
+
+  ctx.lineWidth = hot ? 2 : 1;
+  ctx.strokeStyle = hexA("#0a0e16", 0.9 * alpha);
+  ctx.stroke();
+
+  if (hot) {
+    ctx.beginPath();
+    ctx.arc(P.x, P.y, r + 4.5, 0, Math.PI * 2);
+    ctx.strokeStyle = hexA("#ffffff", 0.8 * alpha);
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  }
+
+  hit.push({ id, x: P.x, y: P.y, r: Math.max(r + 5, 11), li: it.li, z: P.z });
+}
+
+/* --- 姓名：默认只标核心人物，可就近避让；悬停者永远显示 --- */
+function degOf(id) {
+  let d = 0;
+  for (const l of L) for (const e of l.edges) if (e.s === id || e.t === id) d++;
+  return d;
+}
+
+function degIn(id, li) {
+  let d = 0;
+  for (const e of L[li].edges) if (e.s === id || e.t === id) d++;
+  return d;
+}
+function maxDegLayer(id) {
+  // 只在可见层里挑，避免名字挂到已变暗的层上
+  const vis = nodeLayers.get(id).filter(li => L[li].alpha > 0.25);
+  const pool = vis.length ? vis : nodeLayers.get(id);
+  let best = pool.length ? pool[0] : -1, bd = -1;
+  for (const li of pool) {
+    const d = degIn(id, li);
+    if (d > bd) { bd = d; best = li; }
+  }
+  return best;
+}
+
+/* 每层先给「本层枢纽」留位，再补全局核心——保证五层都有名字 */
+function buildLabelPlan() {
+  const plan = new Map();
+  for (const id of REV_SET) if (!plan.has(id)) plan.set(id, maxDegLayer(id));
+  for (let li = 0; li < L.length; li++) {
+    if (L[li].alpha < 0.25) continue;
+    const scored = [...L[li].nodeSet]
+      .map(id => ({ id, d: degIn(id, li) }))
+      .sort((a, b) => b.d - a.d);
+    for (const s of scored.slice(0, 5)) if (!plan.has(s.id)) plan.set(s.id, li);
+  }
+  let budget = (state.allLabels ? 999 : 24) - plan.size;
+  if (budget > 0) {
+    const rest = NODES.map(n => ({ id: n.id, d: degOf(n.id) })).sort((a, b) => b.d - a.d);
+    for (const r of rest) {
+      if (budget <= 0) break;
+      if (plan.has(r.id)) continue;
+      if (!nodeLayers.get(r.id).some(li => L[li].alpha > 0.25)) continue;
+      plan.set(r.id, maxDegLayer(r.id));
+      budget--;
+    }
+  }
+  return plan;
+}
+
+function drawLabels() {
+  const plan = buildLabelPlan();
+  const items = [];
+
+  for (const n of NODES) {
+    const ls = nodeLayers.get(n.id).filter(li => L[li].alpha > 0.25);
+    if (!ls.length) continue;
+    const hot = isHot(n.id);
+    let bestA = 0;
+    for (const li of ls) bestA = Math.max(bestA, L[li].alpha);
+
+    if (hot) {
+      for (const li of ls) {
+        const P = projCache.get(li + ":" + n.id);
+        if (P) items.push({ n, P, a: bestA * .8, hot: true });
+      }
+      continue;
+    }
+    const li = plan.get(n.id);
+    if (li === undefined) continue;
+    const P = projCache.get(li + ":" + n.id);
+    if (P) items.push({ n, P, a: bestA, hot: false });
+  }
+  items.sort((p, q) =>
+    ((q.hot ? 2 : 0) + (REV_SET.has(q.n.id) ? 1 : 0)) -
+    ((p.hot ? 2 : 0) + (REV_SET.has(p.n.id) ? 1 : 0)));
+
+  const placed = [];
+  ctx.save();
+  ctx.textBaseline = "middle";
+
+  for (const c of items) {
+    const fs = c.hot ? 11.5 : 10.5;
+    ctx.font = `${c.hot ? 600 : 400} ${fs}px 'Noto Sans SC','Microsoft YaHei',sans-serif`;
+    const tw = ctx.measureText(c.n.name).width;
+    const w = tw + 8, h = 14;
+    const r = 8;
+
+    const offs = [
+      [r + 2, -h / 2, 0], [-(w + r + 2), -h / 2, 0],
+      [-w / 2, -(h / 2 + r + 3), 0], [-w / 2, h / 2 + r + 3, 0],
+      [r + 4, -(h + 1), 0], [-(w + r + 4), -(h + 1), 0],
+      [r + 6, 3, 0], [-(w + r + 6), 3, 0],
+      [r + 26, -h / 2, 1], [-(w + r + 26), -h / 2, 1],
+      [-w / 2, -(h / 2 + r + 30), 1], [-w / 2, h / 2 + r + 30, 1],
+      [r + 48, -h / 2, 1], [-(w + r + 48), -h / 2, 1],
+    ];
+
+    let px = null, py = null, far = 0;
+    for (const [dx, dy, isFar] of offs) {
+      const x = c.P.x + dx, y = c.P.y + dy;
+      if (x < 10 || y < 10 || x + w > W - 10 || y + h > H - 10) continue;
+      if (overlapsAny(x, y, w, h, placed)) continue;
+      if (rectCoversNode(x, y, w, h, c.n.id)) continue;
+      px = x; py = y; far = isFar; break;
+    }
+    if (px === null) continue;
+    placed.push({ x: px, y: py, w, h });
+
+    // 远位时画一条引线，说明这块铭牌属于谁
+    if (far) {
+      const cx2 = clamp(c.P.x, px, px + w);
+      const cy2 = clamp(c.P.y, py, py + h);
+      ctx.beginPath();
+      ctx.moveTo(c.P.x, c.P.y);
+      ctx.lineTo(cx2, cy2);
+      ctx.strokeStyle = `rgba(180,200,230,${0.34 * clamp(c.a, 0, 1)})`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    const a = clamp(c.a * .95, 0, 1);
+    ctx.fillStyle = `rgba(6,9,15,${(c.hot ? 0.82 : 0.74) * a})`;
+    roundRect(px, py, w, h, 4);
+    ctx.fill();
+    if (c.hot) {
+      ctx.strokeStyle = `rgba(255,255,255,${0.55 * a})`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.textAlign = "left";
+    ctx.fillStyle = c.hot ? "#ffffff" : `rgba(208,219,236,${.9 * a})`;
+    ctx.fillText(c.n.name, px + 4, py + h / 2 + .5);
+  }
+  ctx.restore();
+}
+
+/* 标签矩形是否压在别的节点圆上 */
+function rectCoversNode(x, y, w, h, selfId) {
+  for (const p of pointerHit) {
+    if (p.id === selfId) continue;
+    if (p.x < x - 3 || p.x > x + w + 3) continue;
+    if (p.y < y - 3 || p.y > y + h + 3) continue;
+    if (Math.abs(p.x - (x + w / 2)) < w / 2 + 4 && Math.abs(p.y - (y + h / 2)) < h / 2 + 4) return true;
+  }
+  return false;
+}
+
+function overlapsAny(x, y, w, h, list) {
+  for (const r of list) {
+    if (x < r.x + r.w + 3 && x + w + 3 > r.x && y < r.y + r.h + 2 && y + h + 2 > r.y) return true;
+  }
+  return false;
+}
+
+/* --- 工具 --- */
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function hexA(hex, a) {
+  const h = hex.replace("#", "");
+  const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+function shade(hex) {
+  const h = hex.replace("#", "");
+  let r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+  r = Math.floor(r * .72 + 210 * .28); g = Math.floor(g * .72 + 90 * .28); b = Math.floor(b * .72 + 90 * .28);
+  return `rgb(${r},${g},${b})`;
+}
+
+/* --- 反转对检测 --- */
+const reversals = [];
+(function findReversals() {
+  const pairMap = new Map();      // "min|max" -> [{layer, dir, s, t}]
+  L.forEach((l, li) => {
+    for (const e of l.edges) {
+      if (e.dir === 0) continue;
+      const a = e.s < e.t ? e.s : e.t;
+      const b = e.s < e.t ? e.t : e.s;
+      const k = a + "|" + b;
+      // 方向以 (a -> b) 为正
+      const d = (e.s === a) ? e.dir : -e.dir;
+      if (!pairMap.has(k)) pairMap.set(k, []);
+      pairMap.get(k).push({ layer: li, d, a, b });
+    }
+  });
+  for (const [k, arr] of pairMap) {
+    const lo = arr.filter(x => x.layer === 0);
+    const hi = arr.filter(x => x.layer >= 2);
+    if (!lo.length || !hi.length) continue;
+    for (const x of lo) for (const y of hi) {
+      if (x.d !== 0 && y.d !== 0 && x.d !== y.d) {
+        reversals.push({ a: k.split("|")[0], b: k.split("|")[1], lo: x.layer, hi: y.layer });
+      }
+    }
+  }
+})();
+
+/* 方向反转的当事人：标签优先，保证这个案例一定看得见 */
+const REV_SET = new Set();
+reversals.forEach(r => { REV_SET.add(r.a); REV_SET.add(r.b); });
+
+/* --- 高亮 --- */
+let pointerHit = [];
+function isHot(id) {
+  const h = state.hovered || state.pinned;
+  if (!h) return false;
+  if (h === id) return true;
+  return neighborOf(h).has(id);
+}
+function isHotNode(id) {
+  const h = state.hovered || state.pinned;
+  return h === id;
+}
+const nbCache = new Map();
+function neighborOf(id) {
+  if (nbCache.has(id)) return nbCache.get(id);
+  const s = new Set();
+  L.forEach(l => l.edges.forEach(e => {
+    if (e.s === id) s.add(e.t);
+    if (e.t === id) s.add(e.s);
+  }));
+  nbCache.set(id, s);
+  return s;
+}
+
+/* =========================================================
+   6. 交互
+   ========================================================= */
+let lastX = 0, lastY = 0;
+
+canvas.addEventListener("pointerdown", e => {
+  state.dragging = true;
+  canvas.classList.add("dragging");
+  lastX = e.clientX; lastY = e.clientY;
+  canvas.setPointerCapture(e.pointerId);
+  viewTarget.yaw = view.yaw;
+  viewTarget.pitch = view.pitch;
+  animatingView = false;
+});
+canvas.addEventListener("pointermove", e => {
+  if (state.dragging) {
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    view.yaw += dx * 0.0062;
+    view.pitch = clamp(view.pitch + dy * 0.0052, -1.45, 1.45);
+    viewTarget.yaw = view.yaw;
+    viewTarget.pitch = view.pitch;
+  } else {
+    updateHover(e.clientX, e.clientY);
+  }
+});
+window.addEventListener("pointerup", e => {
+  state.dragging = false;
+  canvas.classList.remove("dragging");
+});
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  view.zoom = clamp(view.zoom * (e.deltaY > 0 ? 0.92 : 1.087), 0.35, 3.2);
+}, { passive: false });
+
+canvas.addEventListener("click", e => {
+  if (Math.abs(e.clientX - lastX) > 4) return;
+  const h = pick(e.clientX, e.clientY);
+  state.pinned = (h && h.id === state.pinned) ? null : (h ? h.id : null);
+  updateInfo();
+});
+
+function pick(cx, cy) {
+  const rect = canvas.getBoundingClientRect();
+  const x = cx - rect.left, y = cy - rect.top;
+  let best = null, bd = Infinity;
+  for (const h of pointerHit) {
+    const d = Math.hypot(h.x - x, h.y - y);
+    if (d < h.r && d < bd) { bd = d; best = h; }
+  }
+  return best;
+}
+
+function updateHover(cx, cy) {
+  const h = pick(cx, cy);
+  const id = h ? h.id : null;
+  if (id !== state.hovered) {
+    state.hovered = id;
+    canvas.style.cursor = id ? "pointer" : "grab";
+    updateInfo();
+  }
+}
+
+/* --- 信息卡 --- */
+const infoEl = document.getElementById("info");
+const LAYER_COLORS = LAYERS.map(l => l.color);
+
+function updateInfo() {
+  const id = state.hovered || state.pinned;
+  if (!id) { infoEl.classList.remove("show"); return; }
+  const n = nodeById.get(id);
+  const ls = nodeLayers.get(id).slice().sort((a, b) => a - b);
+
+  let html = `<h2>${n.name}</h2>
+    <div class="meta">${n.note}</div>`;
+
+  for (const li of ls) {
+    const l = L[li];
+    const rels = l.edges.filter(e => e.s === id || e.t === id);
+    if (!rels.length) continue;
+    const dim = l.alpha < 0.3 ? "opacity:.4;" : "";
+    html += `<div class="rel" style="border-color:${l.color};${dim}">`;
+    html += `<b style="color:${l.color}">${l.key} ${l.name}</b> `;
+    const parts = rels.slice(0, 4).map(e => {
+      const other = e.s === id ? e.t : e.s;
+      const on = nodeById.get(other).name;
+      if (e.dir === 0) return `${on}·${e.type}`;
+      return e.s === id ? `→${on}·${e.type}` : `←${on}·${e.type}`;
+    });
+    html += `<span>${parts.join(" / ")}${rels.length > 4 ? ` 等 ${rels.length} 条` : ""}</span>`;
+    html += `</div>`;
+  }
+
+  const revs = reversals.filter(r => r.a === id || r.b === id);
+  if (revs.length) {
+    const names = revs.map(r => {
+      const o = r.a === id ? r.b : r.a;
+      return nodeById.get(o).name;
+    });
+    html += `<div style="margin-top:8px;font-size:11px;color:#ffd666;line-height:1.5">
+      ⇅ 方向反转：与 ${[...new Set(names)].join("、")} 在血缘层与制度层方向相反</div>`;
+  }
+
+  infoEl.innerHTML = html;
+  infoEl.classList.add("show");
+}
+
+/* =========================================================
+   7. 面板构建
+   ========================================================= */
+const layerList = document.getElementById("layerList");
+LAYERS.forEach((l, i) => {
+  const row = document.createElement("div");
+  row.className = "layer";
+  row.innerHTML = `
+    <span class="dot" style="color:${l.color}"></span>
+    <span class="lname">${l.name}<small>${l.sub}</small></span>
+    <span class="cnt">${L[i].edges.length}</span>
+    <svg class="eye" viewBox="0 0 24 24" fill="none" stroke="#dfe6f2" stroke-width="1.8">
+      <path d="M1.5 12S5 5 12 5s10.5 7 10.5 7-3.5 7-10.5 7S1.5 12 1.5 12z"/>
+      <circle cx="12" cy="12" r="3.2"/>
+    </svg>`;
+  row.addEventListener("click", () => {
+    const l2 = L[i];
+    l2.target = l2.target > 0.5 ? 0 : 1;
+    row.classList.toggle("off", l2.target < 0.5);
+    updateInfo();
+  });
+  row.addEventListener("dblclick", e => {
+    e.stopPropagation();
+    const solo = L.every((x, j) => j === i ? x.target > .5 : x.target < .5);
+    L.forEach((x, j) => {
+      x.target = solo ? 1 : (j === i ? 1 : 0);
+      layerUI[j].row.classList.toggle("off", x.target < .5);
+    });
+    updateInfo();
+  });
+  layerUI.push({ row });
+  layerList.appendChild(row);
+});
+
+document.getElementById("hiddenAlpha").addEventListener("input", e => {
+  state.hiddenAlpha = e.target.value / 100;
+  document.getElementById("hiddenAlphaVal").textContent = e.target.value + "%";
+});
+document.getElementById("cbPlane").addEventListener("change", e => state.showPlane = e.target.checked);
+document.getElementById("cbLabel").addEventListener("change", e => state.showLabel = e.target.checked);
+document.getElementById("cbAllLabels").addEventListener("change", e => state.allLabels = e.target.checked);
+document.getElementById("cbSpine").addEventListener("change", e => state.showSpine = e.target.checked);
+document.getElementById("cbRev").addEventListener("change", e => state.showRev = e.target.checked);
+document.getElementById("cbIndep").addEventListener("change", e => {
+  useIndep = e.target.checked;
+});
+
+function setView(yaw, pitch) {
+  viewTarget.yaw = yaw; viewTarget.pitch = pitch; animatingView = true;
+}
+document.getElementById("vDefault").onclick = () => setView(-0.44, 0.95);
+document.getElementById("vTop").onclick = () => setView(0, 1.52);
+document.getElementById("vFront").onclick = () => setView(0, 0.02);
+document.getElementById("vSide").onclick = () => setView(-1.5708, 0.06);
+document.getElementById("vReset").onclick = () => {
+  setView(-0.44, 0.95);
+  view.zoom = 1;
+  L.forEach((l, j) => { l.target = 1; layerUI[j].row.classList.remove("off"); });
+  state.pinned = null; state.hovered = null;
+  updateInfo();
+};
+
+document.getElementById("toggleMobile").onclick = () => {
+  document.getElementById("panel").classList.toggle("open");
+};
+
+/* =========================================================
+   8. 主循环
+   ========================================================= */
+function tick() {
+  // 层透明度平滑
+  L.forEach(l => {
+    const t = l.target > 0.5 ? 1 : state.hiddenAlpha;
+    l.alpha += (t - l.alpha) * 0.14;
+    if (Math.abs(t - l.alpha) < 0.002) l.alpha = t;
+  });
+
+  // 视角平滑
+  if (animatingView) {
+    view.yaw += (viewTarget.yaw - view.yaw) * 0.16;
+    view.pitch += (viewTarget.pitch - view.pitch) * 0.16;
+    if (Math.abs(viewTarget.yaw - view.yaw) < 0.002 &&
+        Math.abs(viewTarget.pitch - view.pitch) < 0.002) {
+      view.yaw = viewTarget.yaw; view.pitch = viewTarget.pitch; animatingView = false;
+    }
+  }
+
+  render();
+  requestAnimationFrame(tick);
+}
+
+/* 启动 */
+resize();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
